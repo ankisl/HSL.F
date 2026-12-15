@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en" data-beasties-container>
+<head>
+  <meta charset="utf-8">
+  <title>Speedify</title>
+  <base href="./">
+  <meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <link rel="icon" type="image/x-icon" href="speedify.webp">
+
+  <!--
+    Fonts are self-hosted (src/styles/fonts.css, src/fonts/). Never link a
+    web-font CDN here: the production build inlines remote font CSS at build
+    time, so it fails without internet, and the shipped page would contact
+    Google at runtime from inside a VPN app.
+  -->
+
+  <!-- Polyfills for Chrome < 71 (Android 9 WebView) -->
+  <script>
+    if (typeof globalThis === 'undefined') {
+      Object.defineProperty(self, 'globalThis', { value: self });
+    }
+    if (typeof queueMicrotask !== 'function') {
+      queueMicrotask = function(cb) { Promise.resolve().then(cb); };
+    }
+  </script>
+
+  <!--
+    Error reporter: release webviews aren't inspectable, so an error that stops
+    Angular booting is otherwise invisible. Goes to the host log via logError,
+    which every host already handles. Capped so a looping error can't flood it.
+  -->
+  <script>
+    (function() {
+      var sent = 0;
+      window.__reportUiError = function(summary, detail) {
+        if (sent >= 20) return;
+        sent++;
+        try {
+          var host = (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.speedify)
+            || (window.chrome && window.chrome.webview)
+            || window.speedify;
+          if (host && host.postMessage) {
+            // Mac logs nothing unless exception is a string.
+            host.postMessage(JSON.stringify({ cmd: 'logError', data: {
+              entry: '[UI error] ' + summary,
+              exception: String(detail || '').slice(0, 4000)
+            } }));
+          }
+        } catch (e) { /* nothing left to report to */ }
+      };
+      function stackOf(err) {
+        return err && err.stack ? err.stack : String(err);
+      }
+      // Capture phase so a bundle that fails to load (no bubbling) is reported too.
+      window.addEventListener('error', function(e) {
+        var t = e.target;
+        if (t && t !== window) {
+          if (t.tagName === 'SCRIPT' || t.tagName === 'LINK') {
+            window.__reportUiError('failed to load ' + (t.src || t.href));
+          }
+        } else {
+          window.__reportUiError(e.message + ' at ' + e.filename + ':' + e.lineno, e.error && stackOf(e.error));
+        }
+      }, true);
+      window.addEventListener('unhandledrejection', function(e) {
+        window.__reportUiError('unhandled rejection', stackOf(e.reason));
+      });
+    })();
+  </script>
+
+  <!-- Early message-channel queue: native posts structured messages before Angular bootstraps -->
+  <script>
+    (function() {
+      var mq = window.__nativeMessageQueue = [];
+      window.__nativeDispatch = function(json) {
+        mq.push(json);
+      };
+      if (window.chrome && window.chrome.webview) {
+        // Windows WebView2: PostWebMessageAsJson
+        window.chrome.webview.addEventListener('message', function(e) {
+          mq.push(e.data);
+        });
+      }
+      // Android WebView: addWebMessageListener channel (speedify.onmessage)
+      if (window.speedify) {
+        window.speedify.onmessage = function(e) {
+          mq.push(e.data);
+        };
+      }
+    })();
+  </script>
+<style>html{line-height:1.15;-webkit-text-size-adjust:100%}body{margin:0}html{color:#222;font-size:1em;line-height:1.4}@media print{*,*:before,*:after{background:transparent!important;color:#000!important;-webkit-box-shadow:none!important;box-shadow:none!important;text-shadow:none!important}p,h2{orphans:3;widows:3}h2{page-break-after:avoid}}@-webkit-keyframes blink{0%{opacity:0}20%{opacity:1}to{opacity:0}}@-webkit-keyframes ppOpenpopup{0%{height:0}to{height:100%}}@-webkit-keyframes ppClosepopup{0%{height:100%}to{height:0}}@-webkit-keyframes snOpenpopup{0%{width:-1000}to{width:100%}}@font-face{font-family:DM Sans;src:url("./media/DMSans-Variable-V7ARSCV6.woff2") format("woff2");font-weight:100 1000;font-style:normal;font-display:swap}body{font-family:-apple-system,BlinkMacSystemFont,DM Sans,Helvetica,Arial,sans-serif;font-size:12px}html{height:100%;overflow:hidden;cursor:default;-webkit-tap-highlight-color:rgba(0,0,0,0);-webkit-font-smoothing:antialiased}*:focus:not(:focus-visible):not(.tv *){outline:none}*:focus-visible:not(.tv *){outline:2px solid var(--focus-ring, #00ADEE);outline-offset:0}@-webkit-keyframes overlaybg{0%{opacity:0}to{opacity:1}}@-webkit-keyframes ppOpenpopup{0%{transform:scale(-1);opacity:0;box-shadow:0 0 #f1f1f100}to{transform:scale(1);opacity:1;box-shadow:0 0 500px #f1f1f100}}@-webkit-keyframes closepopup{0%{transform:scale(1)}to{transform:scale(0)}}@-webkit-keyframes fadein{0%{opacity:0}to{opacity:1}}:root{--light-background-main:#EFEFF4;--light-background-header:#F8F8F8;--light-background-row:#FFFFFF;--light-border:#D6D6D6;--light-text-primary:#000000;--light-text-secondary:#8F8E94;--light-text-tertiary:#78787A;--light-text-nav:#007AFF;--dark-background-main:#000000;--dark-background-header:#282829;--dark-background-row:#1C1C1D;--dark-border:#3D3D40;--dark-text-primary:white;--dark-text-secondary:#98989E;--dark-text-tertiary:#8A8A8F;--dark-text-nav:#3A82F7;--vertical-padding:calc(8px + (14 - 8) * ((100vw - 414px) / (1600 - 414)));--text-body:calc(14px + (18 - 14) * ((100vw - 300px) / (1600 - 300)));--text-small:calc(12px + (14 - 12) * ((100vw - 300px) / (1600 - 300)));--text-navbar:calc(17px + (21 - 16) * ((100vw - 300px) / (1600 - 300)));--text-lineheight:calc(14px + (18 - 14) * ((100vw - 300px) / (1600 - 300)))}*{box-sizing:border-box}html{margin:0;padding:0}body{margin:0;padding:0;font-size:var(--text-body)!important;-webkit-user-drag:none}:root{--sab:env(safe-area-inset-bottom) }html,body{-webkit-overflow-scrolling:touch!important;-webkit-overflow-style:auto!important;overflow:auto!important;height:100%!important;-ms-overflow-style:none;scrollbar-width:none}body::-webkit-scrollbar{display:none}:root{--swiper-theme-color:#007aff}:root{--swiper-navigation-size:44px}</style><link rel="stylesheet" href="styles-KT3WI2PT.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="styles-KT3WI2PT.css"></noscript>  <script>
+    var staticPlatform = 'android';
+    var versionFromBuild = '17.3.0.14131';
+  </script>
+  <script>var translationManifest = {"ar":"ar.47fe9905.json","de":"de.8f754302.json","en":"en.0beb92c1.json","es":"es.1f234a02.json","fr":"fr.00fa65f1.json","it":"it.f21cbb68.json","ja":"ja.9c85e2bf.json","ko":"ko.9378c261.json","nb":"nb.95878e40.json","pl":"pl.735a2dfa.json","pt":"pt.6c109eae.json","ro":"ro.40d257ca.json","ru":"ru.135f549a.json","sv":"sv.d8417f0b.json","tr":"tr.f52ded84.json","uk":"uk.e494509d.json","zh-CN":"zh-CN.c23a744e.json"};</script>
+</head>
+<body class="mat-typography">
+  <app-root></app-root>
+
+  <noscript>
+    <div style="padding: 20px; text-align: center;">
+      <h2>JavaScript Required</h2>
+      <p>Please enable JavaScript to use Speedify.</p>
+    </div>
+  </noscript>
+<link rel="modulepreload" href="chunk-4JCBYHT6.js"><link rel="modulepreload" href="chunk-RSKXA552.js"><link rel="modulepreload" href="chunk-2O5ZGWE5.js"><link rel="modulepreload" href="chunk-7T27TO2R.js"><link rel="modulepreload" href="chunk-EF5H6JC4.js"><link rel="modulepreload" href="chunk-YSUVGXBD.js"><link rel="modulepreload" href="chunk-KXZ7GFYO.js"><link rel="modulepreload" href="chunk-67DA5YHT.js"><link rel="modulepreload" href="chunk-ECTSYOEX.js"><link rel="modulepreload" href="chunk-4SK3MKSO.js"><script src="main-7FSKNCPI.js" type="module"></script></body>
+</html>
